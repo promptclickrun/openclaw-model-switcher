@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenClaw Model Switcher</title>
+  <meta name="description" content="A local web UI for switching OpenClaw default models, fallbacks, thinking mode, and matching sessions.">
+  <meta name="theme-color" content="#0b0d10">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090a0c;
+      --panel: #111417;
+      --panel-2: #171b20;
+      --line: #29313a;
+      --text: #f4f7f8;
+      --muted: #9aa6ad;
+      --soft: #cdd6da;
+      --blue: #4aa3ff;
+      --green: #49d17d;
+      --amber: #f4b860;
+      --red: #fb6f73;
+      --shadow: 0 24px 80px rgba(0, 0, 0, .35);
+      --radius: 8px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .shell {
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
+      background: rgba(9, 10, 12, .88);
+      backdrop-filter: blur(18px);
+    }
+
+    .topbar-inner {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #4aa3ff, #49d17d);
+      color: #061014;
+      font-weight: 900;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .nav a:hover {
+      color: var(--text);
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      padding: 0 16px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, .14);
+      background: #f4f7f8;
+      color: #071015;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 10px 24px rgba(255, 255, 255, .08);
+    }
+
+    .button.secondary {
+      background: transparent;
+      color: var(--text);
+      box-shadow: none;
+    }
+
+    .hero {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 88px 0 72px;
+      display: grid;
+      grid-template-columns: minmax(0, .86fr) minmax(360px, 1.14fr);
+      gap: 48px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 18px;
+      padding: 6px 10px;
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .04);
+      color: var(--soft);
+      font-size: 13px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--green);
+      box-shadow: 0 0 0 5px rgba(73, 209, 125, .12);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(44px, 7vw, 78px);
+      line-height: .94;
+      letter-spacing: 0;
+      max-width: 760px;
+    }
+
+    .lead {
+      margin: 24px 0 0;
+      color: var(--soft);
+      font-size: clamp(18px, 2vw, 21px);
+      max-width: 620px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 34px;
+    }
+
+    .command {
+      margin-top: 22px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 8px;
+      background: #111417;
+      border: 1px solid var(--line);
+      color: var(--soft);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .preview-wrap {
+      position: relative;
+    }
+
+    .preview-frame {
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, .12);
+      background: #0c0f12;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .preview-bar {
+      height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 14px;
+      background: #11161a;
+      border-bottom: 1px solid rgba(255, 255, 255, .08);
+    }
+
+    .traffic {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .traffic.red { background: var(--red); }
+    .traffic.amber { background: var(--amber); }
+    .traffic.green { background: var(--green); }
+
+    .preview-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #090a0c;
+    }
+
+    .metrics {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 22px 0 72px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .metric {
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: var(--radius);
+      background: var(--panel);
+      padding: 18px;
+      min-height: 110px;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 26px;
+      line-height: 1;
+      margin-bottom: 10px;
+    }
+
+    .metric span {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .section {
+      border-top: 1px solid rgba(255, 255, 255, .08);
+      background: #0d1013;
+    }
+
+    .section.alt {
+      background: #090a0c;
+    }
+
+    .section-inner {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 78px 0;
+    }
+
+    .section-heading {
+      max-width: 760px;
+      margin-bottom: 34px;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: clamp(30px, 4vw, 46px);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .section-heading p {
+      margin: 0;
+      color: var(--soft);
+      font-size: 18px;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .feature {
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: var(--radius);
+      background: var(--panel);
+      padding: 20px;
+      min-height: 184px;
+    }
+
+    .feature-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 16px;
+      background: rgba(74, 163, 255, .12);
+      color: var(--blue);
+      font-weight: 800;
+    }
+
+    .feature h3,
+    .step-block h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .feature p,
+    .step-block p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+
+    .step-block {
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: var(--radius);
+      background: var(--panel);
+      padding: 18px;
+      min-height: 152px;
+    }
+
+    .step-number {
+      color: var(--green);
+      font-weight: 800;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .security-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .security-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 16px;
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--soft);
+    }
+
+    .check {
+      flex: 0 0 auto;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: rgba(73, 209, 125, .13);
+      color: var(--green);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .footer {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 36px 0 48px;
+      color: var(--muted);
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      border-top: 1px solid rgba(255, 255, 255, .08);
+    }
+
+    @media (max-width: 920px) {
+      .hero {
+        grid-template-columns: 1fr;
+        padding-top: 56px;
+      }
+
+      .metrics,
+      .feature-grid,
+      .steps,
+      .security-list {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .topbar-inner,
+      .hero,
+      .metrics,
+      .section-inner,
+      .footer {
+        width: min(100% - 28px, 1120px);
+      }
+
+      .nav {
+        display: none;
+      }
+
+      .hero {
+        padding-top: 44px;
+        gap: 32px;
+      }
+
+      .metrics,
+      .feature-grid,
+      .steps,
+      .security-list {
+        grid-template-columns: 1fr;
+      }
+
+      .footer {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top" aria-label="OpenClaw Model Switcher home">
+          <span class="brand-mark">O</span>
+          <span>OpenClaw Model Switcher</span>
+        </a>
+        <nav class="nav" aria-label="Primary navigation">
+          <a href="#features">Features</a>
+          <a href="#workflow">Workflow</a>
+          <a href="#security">Security</a>
+          <a href="https://github.com/promptclickrun/openclaw-model-switcher">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <div class="eyebrow"><span class="status-dot"></span> Local OpenClaw admin utility</div>
+          <h1 id="hero-title">OpenClaw Model Switcher</h1>
+          <p class="lead">A fast local web UI for switching OpenClaw default models, fallbacks, thinking modes, and matching sessions without hand-editing config files.</p>
+          <div class="hero-actions">
+            <a class="button" href="https://github.com/promptclickrun/openclaw-model-switcher">View on GitHub</a>
+            <a class="button secondary" href="#workflow">See the workflow</a>
+          </div>
+          <div class="command">npm start</div>
+        </div>
+
+        <div class="preview-wrap" aria-label="OpenClaw Model Switcher screenshot">
+          <div class="preview-frame">
+            <div class="preview-bar" aria-hidden="true">
+              <span class="traffic red"></span>
+              <span class="traffic amber"></span>
+              <span class="traffic green"></span>
+            </div>
+            <img src="./assets/model-switcher-preview.png" alt="OpenClaw Model Switcher interface showing provider cards, model search, and thinking mode selection">
+          </div>
+        </div>
+      </section>
+
+      <section class="metrics" aria-label="Project highlights">
+        <div class="metric"><strong>0</strong><span>runtime npm dependencies</span></div>
+        <div class="metric"><strong>SSE</strong><span>real-time progress checklist</span></div>
+        <div class="metric"><strong>Local</strong><span>binds to loopback by default</span></div>
+        <div class="metric"><strong>Any</strong><span>configured OpenClaw provider</span></div>
+      </section>
+
+      <section class="section" id="features">
+        <div class="section-inner">
+          <div class="section-heading">
+            <h2>Built for OpenClaw operators who change models often.</h2>
+            <p>Model switches affect more than one string. This app handles primary defaults, fallback order, thinking mode, session metadata, validation, restart, and health checks from one focused UI.</p>
+          </div>
+          <div class="feature-grid">
+            <article class="feature">
+              <div class="feature-icon">P</div>
+              <h3>Provider-aware catalog</h3>
+              <p>Reads configured providers and models from your local OpenClaw config, then presents them in a searchable picker.</p>
+            </article>
+            <article class="feature">
+              <div class="feature-icon">T</div>
+              <h3>Thinking mode control</h3>
+              <p>Shows supported thinking options for the selected model and defaults to the highest inferred mode.</p>
+            </article>
+            <article class="feature">
+              <div class="feature-icon">F</div>
+              <h3>Fallback hygiene</h3>
+              <p>Moves the previous primary model into the first fallback slot so the old default remains available.</p>
+            </article>
+            <article class="feature">
+              <div class="feature-icon">S</div>
+              <h3>Session patching</h3>
+              <p>Updates active session metadata that references the previous default model and applies the selected thinking level.</p>
+            </article>
+            <article class="feature">
+              <div class="feature-icon">V</div>
+              <h3>Validation before restart</h3>
+              <p>Runs OpenClaw config validation before restarting the gateway, then checks gateway health afterward.</p>
+            </article>
+            <article class="feature">
+              <div class="feature-icon">R</div>
+              <h3>Real-time status</h3>
+              <p>Streams each operation to the browser as it happens through Server-Sent Events.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section alt" id="workflow">
+        <div class="section-inner">
+          <div class="section-heading">
+            <h2>One deliberate workflow.</h2>
+            <p>Select a model, choose the thinking mode, and watch the switch progress through each operational step.</p>
+          </div>
+          <div class="steps">
+            <article class="step-block">
+              <div class="step-number">01</div>
+              <h3>Read</h3>
+              <p>Loads current model, fallback, provider, and session state.</p>
+            </article>
+            <article class="step-block">
+              <div class="step-number">02</div>
+              <h3>Patch</h3>
+              <p>Updates config references and fallback chains.</p>
+            </article>
+            <article class="step-block">
+              <div class="step-number">03</div>
+              <h3>Think</h3>
+              <p>Applies the selected thinking mode to defaults and sessions.</p>
+            </article>
+            <article class="step-block">
+              <div class="step-number">04</div>
+              <h3>Validate</h3>
+              <p>Runs OpenClaw config validation before restart.</p>
+            </article>
+            <article class="step-block">
+              <div class="step-number">05</div>
+              <h3>Restart</h3>
+              <p>Restarts the gateway and verifies health.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="security">
+        <div class="section-inner">
+          <div class="section-heading">
+            <h2>Safe defaults for a local admin tool.</h2>
+            <p>The app is meant to run beside your OpenClaw install, not as an internet-facing control panel.</p>
+          </div>
+          <div class="security-list">
+            <div class="security-item"><span class="check">✓</span><span>Binds to 127.0.0.1 by default.</span></div>
+            <div class="security-item"><span class="check">✓</span><span>Does not expose provider URLs, tokens, passwords, or API keys to the browser.</span></div>
+            <div class="security-item"><span class="check">✓</span><span>Optional bearer-token auth for non-local deployments.</span></div>
+            <div class="security-item"><span class="check">✓</span><span>No third-party runtime dependencies.</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>OpenClaw Model Switcher</span>
+      <a href="https://github.com/promptclickrun/openclaw-model-switcher">GitHub repository</a>
+    </footer>
+  </div>
+</body>
+</html>

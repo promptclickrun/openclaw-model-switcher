@@ -4,6 +4,8 @@ OpenClaw Model Switcher is a small, zero-dependency local web app for changing t
 
 The app is designed to run locally next to an existing OpenClaw installation. It does not bundle OpenClaw and does not require any frontend build step.
 
+Project homepage: https://promptclickrun.github.io/openclaw-model-switcher/
+
 ## Features
 
 - Auto-detects configured model providers from `openclaw.json`

@@ -2,6 +2,7 @@
   "name": "openclaw-model-switcher",
   "version": "0.1.0",
   "description": "A local web UI for switching OpenClaw default models, fallbacks, thinking mode, and matching sessions.",
+  "homepage": "https://promptclickrun.github.io/openclaw-model-switcher/",
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
