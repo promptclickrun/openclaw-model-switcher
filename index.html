@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Model Switcher</title>
+<style>
+  :root {
+    --bg: #0a0a0a; --surface: #141414; --surface2: #1e1e1e; --border: #2a2a2a;
+    --text: #e5e5e5; --text2: #888; --accent: #3b82f6; --accent-dim: #1d4ed8;
+    --green: #22c55e; --red: #ef4444; --amber: #f59e0b;
+    --radius: 12px; --font: -apple-system, BlinkMacSystemFont, "SF Pro", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100dvh;
+    display: flex; justify-content: center; align-items: flex-start; padding: 60px 20px; }
+  .container { width: 100%; max-width: 540px; }
+  h1 { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+  .subtitle { color: var(--text2); font-size: 14px; margin-bottom: 32px; }
+  .current-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 13px;
+    color: var(--text2); margin-bottom: 24px; }
+  .current-badge .model-name { color: var(--accent); font-weight: 500; }
+  .current-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+  /* Searchable dropdown */
+  .dropdown-wrap { position: relative; margin-bottom: 20px; }
+  .dropdown-input { width: 100%; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-size: 15px; outline: none; transition: border-color .15s; }
+  .dropdown-input:focus { border-color: var(--accent); }
+  .dropdown-input::placeholder { color: var(--text2); }
+  .dropdown-list { position: absolute; top: 100%; left: 0; right: 0; max-height: 280px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    margin-top: 4px; display: none; z-index: 10; }
+  .dropdown-list.open { display: block; }
+  .dropdown-item { padding: 10px 16px; cursor: pointer; font-size: 14px; display: flex;
+    justify-content: space-between; align-items: center; transition: background .1s; }
+  .dropdown-item:hover, .dropdown-item.highlighted { background: var(--surface2); }
+  .dropdown-item .meta { color: var(--text2); font-size: 12px; }
+  .dropdown-item.current { color: var(--green); }
+  .dropdown-item.current::after { content: "current"; font-size: 11px; background: rgba(34,197,94,.12);
+    color: var(--green); padding: 2px 8px; border-radius: 4px; }
+  .dropdown-list::-webkit-scrollbar { width: 6px; }
+  .dropdown-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Provider cards */
+  .providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 24px; }
+  .provider-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; min-width: 0; }
+  .provider-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .provider-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .provider-count { color: var(--text2); font-size: 12px; }
+  .provider-meta { color: var(--text2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .field-label { color: var(--text2); font-size: 12px; font-weight: 500; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .4px; }
+  .thinking-wrap { margin-bottom: 20px; }
+  .thinking-select { width: 100%; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-size: 15px; outline: none; }
+  .thinking-select:focus { border-color: var(--accent); }
+
+  /* Switch button */
+  .switch-btn { width: 100%; padding: 13px; background: var(--accent); color: #fff; border: none;
+    border-radius: var(--radius); font-size: 15px; font-weight: 500; cursor: pointer;
+    transition: background .15s, opacity .15s; }
+  .switch-btn:hover:not(:disabled) { background: var(--accent-dim); }
+  .switch-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* Progress checklist */
+  .progress { margin-top: 32px; }
+  .progress-title { font-size: 14px; font-weight: 500; color: var(--text2); margin-bottom: 16px;
+    text-transform: uppercase; letter-spacing: .5px; }
+  .step { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0;
+    border-bottom: 1px solid var(--border); font-size: 14px; }
+  .step:last-child { border-bottom: none; }
+  .step-icon { width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; display: flex;
+    align-items: center; justify-content: center; }
+  .step-icon.pending { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+  .step-label { font-weight: 500; }
+  .step-detail { color: var(--text2); font-size: 13px; margin-top: 2px; }
+
+  /* Completion banner */
+  .banner { margin-top: 24px; padding: 16px; border-radius: var(--radius); font-size: 14px;
+    font-weight: 500; display: none; align-items: center; gap: 10px; }
+  .banner.success { display: flex; background: rgba(34,197,94,.08); border: 1px solid rgba(34,197,94,.2); color: var(--green); }
+  .banner.error { display: flex; background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.2); color: var(--red); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Model Switcher</h1>
+  <p class="subtitle">Switch the default OpenClaw model across all agents and sessions</p>
+
+  <div class="current-badge" id="currentBadge">
+    <span class="dot"></span>
+    <span>Current:</span>
+    <span class="model-name" id="currentModel">loading…</span>
+  </div>
+
+  <div class="providers" id="providerCards"></div>
+
+  <div class="field-label">Model</div>
+  <div class="dropdown-wrap">
+    <input class="dropdown-input" id="searchInput" type="text" placeholder="Search models…" autocomplete="off" />
+    <div class="dropdown-list" id="dropdownList"></div>
+  </div>
+
+  <div class="thinking-wrap">
+    <div class="field-label">Thinking Mode</div>
+    <select class="thinking-select" id="thinkingSelect" disabled></select>
+  </div>
+
+  <button class="switch-btn" id="switchBtn" disabled>Select a model</button>
+
+  <div class="progress" id="progress" style="display:none">
+    <div class="progress-title">Progress</div>
+    <div id="steps"></div>
+  </div>
+
+  <div class="banner" id="banner"></div>
+</div>
+
+<script>
+const STEP_LABELS = {
+  read_config: "Read configuration",
+  patch_config: "Update model references",
+  patch_fallbacks: "Update fallback chains",
+  patch_thinking: "Update thinking mode",
+  patch_sessions: "Patch active sessions",
+  validate: "Validate configuration",
+  restart: "Restart gateway",
+  health: "Health check",
+  complete: "Complete",
+};
+
+const icons = {
+  pending: `<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 3"/></svg>`,
+  done: `<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" fill="#22c55e" fill-opacity=".15"/><path d="M7 10l2 2 4-4" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  error: `<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" fill="#ef4444" fill-opacity=".15"/><path d="M8 8l4 4M12 8l-4 4" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/></svg>`,
+};
+
+let models = [];
+let providers = [];
+let currentPrimary = "";
+let currentThinkingDefault = "";
+let selectedId = null;
+let selectedModel = null;
+let selectedThinkingMode = "off";
+let running = false;
+
+const $ = (s) => document.querySelector(s);
+const searchInput = $("#searchInput");
+const dropdownList = $("#dropdownList");
+const switchBtn = $("#switchBtn");
+const stepsEl = $("#steps");
+const progressEl = $("#progress");
+const bannerEl = $("#banner");
+const currentModelEl = $("#currentModel");
+const providerCardsEl = $("#providerCards");
+const thinkingSelect = $("#thinkingSelect");
+let highlightedIdx = -1;
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"]/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+  }[char]));
+}
+
+async function loadModels() {
+  const res = await fetch("api/models");
+  const data = await res.json();
+  models = data.models;
+  providers = data.providers;
+  currentPrimary = data.currentPrimary;
+  currentThinkingDefault = data.currentThinkingDefault;
+  currentModelEl.textContent = `${currentPrimary} · ${currentThinkingDefault}`;
+  renderProviders();
+  renderList("");
+}
+
+function getDropdownQueryForOpen() {
+  return selectedModel && searchInput.value === selectedModel.name ? "" : searchInput.value;
+}
+
+function renderProviders() {
+  providerCardsEl.innerHTML = providers.map((provider) => {
+    const meta = provider.api || "configured";
+    return `<div class="provider-card">
+      <div class="provider-top">
+        <div class="provider-name">${escapeHtml(provider.id)}</div>
+        <div class="provider-count">${escapeHtml(provider.modelCount)}</div>
+      </div>
+      <div class="provider-meta">${escapeHtml(meta)}</div>
+    </div>`;
+  }).join("");
+}
+
+function renderList(query) {
+  const q = query.toLowerCase();
+  const filtered = models.filter(
+    (m) => m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q) || m.ref.toLowerCase().includes(q)
+  );
+  highlightedIdx = -1;
+  dropdownList.innerHTML = filtered
+    .map((m, i) => {
+      const isCurrent = m.ref === currentPrimary;
+      const ctx = m.contextWindow >= 1000000 ? "1M" : m.contextWindow >= 100000 ? Math.round(m.contextWindow / 1000) + "k" : m.contextWindow?.toLocaleString() || "";
+      return `<div class="dropdown-item${isCurrent ? " current" : ""}" data-ref="${escapeHtml(m.ref)}" data-idx="${i}">
+        <span>${escapeHtml(m.name)} <span class="meta">${escapeHtml(m.provider)} · ${escapeHtml(ctx)}${m.reasoning ? " · reasoning" : ""} · ${escapeHtml(m.highestThinkingMode)}</span></span>
+      </div>`;
+    })
+    .join("");
+}
+
+searchInput.addEventListener("focus", () => {
+  dropdownList.classList.add("open");
+  renderList(getDropdownQueryForOpen());
+  if (selectedModel && searchInput.value === selectedModel.name) searchInput.select();
+});
+
+searchInput.addEventListener("click", () => {
+  dropdownList.classList.add("open");
+  renderList(getDropdownQueryForOpen());
+  if (selectedModel && searchInput.value === selectedModel.name) searchInput.select();
+});
+
+searchInput.addEventListener("input", () => {
+  renderList(searchInput.value);
+  dropdownList.classList.add("open");
+});
+
+searchInput.addEventListener("keydown", (e) => {
+  const items = dropdownList.querySelectorAll(".dropdown-item");
+  if (e.key === "ArrowDown") { e.preventDefault(); highlightedIdx = Math.min(highlightedIdx + 1, items.length - 1); updateHighlight(items); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); highlightedIdx = Math.max(highlightedIdx - 1, 0); updateHighlight(items); }
+  else if (e.key === "Enter" && highlightedIdx >= 0 && items[highlightedIdx]) { selectModel(items[highlightedIdx].dataset.ref); }
+  else if (e.key === "Escape") { dropdownList.classList.remove("open"); }
+});
+
+function updateHighlight(items) {
+  items.forEach((el, i) => el.classList.toggle("highlighted", i === highlightedIdx));
+  if (items[highlightedIdx]) items[highlightedIdx].scrollIntoView({ block: "nearest" });
+}
+
+dropdownList.addEventListener("click", (e) => {
+  const item = e.target.closest(".dropdown-item");
+  if (item) selectModel(item.dataset.ref);
+});
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".dropdown-wrap")) dropdownList.classList.remove("open");
+});
+
+function selectModel(ref) {
+  const m = models.find((m) => m.ref === ref);
+  if (!m) return;
+  selectedId = ref;
+  selectedModel = m;
+  searchInput.value = m.name;
+  dropdownList.classList.remove("open");
+  selectedThinkingMode = m.highestThinkingMode;
+  renderThinkingOptions(m);
+  const isCurrent = ref === currentPrimary;
+  switchBtn.disabled = isCurrent || running;
+  switchBtn.textContent = isCurrent ? "Already the default" : `Switch to ${m.name} · ${selectedThinkingMode}`;
+}
+
+function renderThinkingOptions(model) {
+  thinkingSelect.disabled = false;
+  thinkingSelect.innerHTML = model.thinkingOptions.map((mode) => `<option value="${escapeHtml(mode)}">${escapeHtml(mode)}${mode === model.highestThinkingMode ? " (highest)" : ""}</option>`).join("");
+  thinkingSelect.value = model.highestThinkingMode;
+}
+
+thinkingSelect.addEventListener("change", () => {
+  selectedThinkingMode = thinkingSelect.value;
+  if (selectedModel) {
+    const isCurrent = selectedModel.ref === currentPrimary;
+    switchBtn.disabled = isCurrent || running;
+    switchBtn.textContent = isCurrent ? "Already the default" : `Switch to ${selectedModel.name} · ${selectedThinkingMode}`;
+  }
+});
+
+switchBtn.addEventListener("click", async () => {
+  if (!selectedId || running) return;
+  running = true;
+  switchBtn.disabled = true;
+  switchBtn.textContent = "Switching…";
+  progressEl.style.display = "";
+  stepsEl.innerHTML = "";
+  bannerEl.className = "banner";
+  bannerEl.style.display = "none";
+
+  const stepEls = {};
+
+  try {
+    const res = await fetch("api/switch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modelId: selectedId, thinkingMode: selectedThinkingMode }),
+    });
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
+        const evt = JSON.parse(line.slice(6));
+        handleStep(evt, stepEls);
+      }
+    }
+  } catch (e) {
+    bannerEl.className = "banner error";
+    bannerEl.innerHTML = `${icons.error} Error: ${e.message}`;
+    bannerEl.style.display = "flex";
+  }
+
+  running = false;
+  switchBtn.textContent = "Select a model";
+  switchBtn.disabled = true;
+  selectedId = null;
+  selectedModel = null;
+  selectedThinkingMode = "off";
+  searchInput.value = "";
+  thinkingSelect.innerHTML = "";
+  thinkingSelect.disabled = true;
+  await loadModels();
+});
+
+function handleStep(evt, stepEls) {
+  if (evt.step === "complete") {
+    bannerEl.className = "banner success";
+    bannerEl.innerHTML = `${icons.done} ${escapeHtml(evt.message)}`;
+    bannerEl.style.display = "flex";
+    return;
+  }
+  if (evt.step === "error") {
+    bannerEl.className = "banner error";
+    bannerEl.innerHTML = `${icons.error} ${escapeHtml(evt.message)}`;
+    bannerEl.style.display = "flex";
+    return;
+  }
+  if (!stepEls[evt.step]) {
+    const el = document.createElement("div");
+    el.className = "step";
+    el.innerHTML = `
+      <div class="step-icon pending">${icons.pending}</div>
+      <div><div class="step-label">${STEP_LABELS[evt.step] || evt.step}</div>
+      <div class="step-detail"></div></div>`;
+    stepsEl.appendChild(el);
+    stepEls[evt.step] = el;
+  }
+  const el = stepEls[evt.step];
+  const iconEl = el.querySelector(".step-icon");
+  iconEl.className = `step-icon ${evt.status}`;
+  iconEl.innerHTML = icons[evt.status] || icons.pending;
+  el.querySelector(".step-detail").textContent = evt.message;
+}
+
+loadModels();
+</script>
+</body>
+</html>
